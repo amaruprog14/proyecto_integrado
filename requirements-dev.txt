@@ -1,0 +1,6 @@
+# Herramientas de prueba (no se instalan en producción).
+-r requirements.txt
+coverage==7.18.0
+selenium==4.54.0
+pip-audit==2.10.1
+bandit==1.9.4
