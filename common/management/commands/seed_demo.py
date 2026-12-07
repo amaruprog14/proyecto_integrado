@@ -50,6 +50,19 @@ UPGRADE_PERMISSIONS = [
 DEMO_PERIODS = ((date(2026, 7, 1), date(2026, 9, 30)), (date(2026, 10, 1), date(2026, 12, 31)))
 DEMO_REVISION_DATE = date(2026, 10, 15)
 DEMO_ADJUSTED_OFFICIAL_INDEX = 8
+# RC-02: una actividad cuenta solo con nombre y teléfono de la persona atendida. Una de cada diez
+# actividades manuales queda sin contacto para que la demostración muestre también ese caso.
+DEMO_CONTACT_GAP = 10
+
+
+def recipient_phone(index):
+    return f"569{71000000 + index}"
+
+
+def activity_contact(index):
+    if index % DEMO_CONTACT_GAP == DEMO_CONTACT_GAP - 1:
+        return {}
+    return {"contact_name": fictional_name(500 + index), "phone": f"569{60000000 + index}"}
 
 
 def get_permissions(names):
@@ -156,6 +169,22 @@ class Command(BaseCommand):
             else:
                 raise CommandError(f"El rol {name} tiene permisos distintos. Revisa su configuración antes de cargar.")
         return role
+
+    @staticmethod
+    def complete_seed_recipient_phone(recipient, index):
+        # Bases sembradas antes de RC-02: completa solo el teléfono vacío de la persona simulada.
+        if not recipient.phone and recipient.email == f"recipient{index:03d}@sgr.example.invalid":
+            recipient.phone = recipient_phone(index)
+            recipient.save(update_fields=["phone"])
+
+    @staticmethod
+    def complete_seed_activity_contact(activity, contact):
+        # Solo actividades de la semilla sin ningún dato de contacto; las editadas se conservan.
+        if (contact and activity.action_description.startswith(MARKER)
+                and not activity.contact_name and not activity.phone and not activity.contact_rut):
+            for field, value in contact.items():
+                setattr(activity, field, value)
+            activity.save(update_fields=list(contact))
 
     @staticmethod
     def complete_seed_user_name(profile):
@@ -326,10 +355,12 @@ class Command(BaseCommand):
             recipient = self.ensure(ServiceRecipient, national_id=demo_rut(71000000 + i), defaults={
                 "full_name": fictional_name(100+i), "email": f"recipient{i:03d}@sgr.example.invalid",
                 "territory": territories[i % 8], "address": f"Calle ficticia de demostración {i+1}", "user": user,
+                "phone": recipient_phone(i),
             })
             if recipient.user_id != (user.pk if user else None) or recipient.territory_id != territories[i % 8].pk or not recipient.is_enabled or recipient.email != f"recipient{i:03d}@sgr.example.invalid":
                 raise CommandError(f"Colisión o cambio de contexto de la persona simulada {i}; no se reemplaza.")
             self.complete_seed_user_name(recipient)
+            self.complete_seed_recipient_phone(recipient, i)
             recipients.append(recipient)
         for i in range(1200):
             is_attention = i >= 900
@@ -348,10 +379,13 @@ class Command(BaseCommand):
                 item = items[position_items[(i // 100) % len(position_items)]]
             activity_date = date(2026, 7, 1) + timedelta(days=(i * 7) % 123)
             record_type = Activity.RecordType.ATTENTION if is_attention else Activity.RecordType.FIELD if i % 3 == 0 else Activity.RecordType.MONTHLY
+            contact = {} if is_attention else activity_contact(i)
             activity = self.ensure(Activity, code=f"SGR26-ACT-{i+1:04d}", defaults={
                 "official": official, "item": item, "date": activity_date, "record_type": record_type,
                 "action_description": f"{MARKER} Caso ficticio {i+1}: {item.item_name.lower()} en {official.delegation.delegation_name}. Jornada {1 + i // 123}.",
+                **contact,
             })
+            self.complete_seed_activity_contact(activity, contact)
             if activity.official_id != official.pk or activity.item_id != item.pk or activity.record_type != record_type:
                 raise CommandError(f"El código {activity.code} tiene otro contexto. No se reemplaza la actividad existente.")
             if is_attention:
