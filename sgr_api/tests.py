@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from io import BytesIO
@@ -11,6 +12,7 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
@@ -22,6 +24,7 @@ from analytics.queries import TEAM_PERFORMANCE, VIEW_PERFORMANCE
 from analytics.services import q2
 from analytics.test_performance_calculator import CalculatorFixture
 from configuration.models import AuditLog, Period
+from sgr_api import urls as api_urls
 
 
 TODAY = date(2026, 8, 26)
@@ -35,6 +38,22 @@ PERSONAL = reverse("sgr_api:personal_performance")
 def permission(name):
     app, codename = name.split(".")
     return Permission.objects.get(content_type__app_label=app, codename=codename)
+
+
+def production_api_authentication():
+    """Deja las vistas de la API solo con JWT, como en producción.
+
+    config/settings.py agrega SessionAuthentication al importarse cuando el .env trae
+    DEBUG=True o SGR_API_DOCS_ENABLED=True, y DRF fija esas clases en cada vista en ese
+    momento. Por eso override_settings(DEBUG=False) no basta: sin este parche el resultado
+    dependería del .env de quien ejecuta las pruebas.
+    """
+    stack = ExitStack()
+    for pattern in api_urls.urlpatterns:
+        view_class = getattr(pattern.callback, "cls", None) or getattr(pattern.callback, "view_class", None)
+        if view_class is not None and getattr(view_class, "authentication_classes", None):
+            stack.enter_context(patch.object(view_class, "authentication_classes", [JWTAuthentication]))
+    return stack
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -382,6 +401,7 @@ class PerformanceAPITests(CalculatorFixture, TestCase):
         with self.settings(SGR_API_DOCS_ENABLED=True):
             self.assertEqual(self.client.get(schema).status_code, 403)
             self.client.force_login(self.worker.user)
+            self.enterContext(production_api_authentication())
             for page in ("swagger", "redoc"):
                 self.assertContains(self.client.get(reverse(f"sgr_api:{page}")), "drf_spectacular_sidecar")
             document = self.client.get(schema, HTTP_ACCEPT="application/vnd.oai.openapi+json").json()
