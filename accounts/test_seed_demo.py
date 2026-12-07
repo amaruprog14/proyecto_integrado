@@ -431,6 +431,45 @@ class SeedDemoTests(TestCase):
             role = Role.objects.get(role_name=name)
             self.assertEqual(role.permissions.filter(codename__in=["view_officialabsence", "manage_absence"]).count(), 2)
 
+    def test_seed_activities_satisfy_the_contact_rule_except_the_demo_gap(self):
+        """DEF-18: sin nombre y teléfono (RC-02) ninguna actividad de la semilla podía contar."""
+        from analytics.services import activities_with_contact
+
+        seeded = Activity.objects.filter(code__startswith="SGR26-ACT-")
+        manual = seeded.filter(social_attentions__isnull=True)
+        gap = [code for code in manual.values_list("code", flat=True) if int(code[-4:]) % 10 == 0]
+        self.assertEqual(len(gap), 90)
+        self.assertFalse(manual.filter(code__in=gap).exclude(contact_name="", phone="").exists())
+        self.assertFalse(manual.exclude(code__in=gap).filter(contact_name="").exists())
+        self.assertFalse(manual.exclude(code__in=gap).filter(phone="").exists())
+        self.assertFalse(ServiceRecipient.objects.filter(phone="").exists())
+        self.assertEqual(activities_with_contact(seeded).count(), 1200 - 90)
+        for activity in manual.exclude(code__in=gap)[:20]:
+            activity.full_clean()
+
+    def test_reseed_completes_missing_contact_but_preserves_edited_contact(self):
+        legacy = Activity.objects.get(code="SGR26-ACT-0001")
+        legacy.contact_name, legacy.phone = "", ""
+        legacy.save(update_fields=["contact_name", "phone"])
+        edited = Activity.objects.get(code="SGR26-ACT-0002")
+        edited.contact_name, edited.phone = "Contacto editado", "56922223333"
+        edited.save(update_fields=["contact_name", "phone"])
+        recipient = ServiceRecipient.objects.get(email="recipient000@sgr.example.invalid")
+        recipient.phone = ""
+        recipient.save(update_fields=["phone"])
+        before = counts()
+
+        seed()
+
+        legacy.refresh_from_db()
+        edited.refresh_from_db()
+        recipient.refresh_from_db()
+        self.assertTrue(legacy.contact_name)
+        self.assertTrue(legacy.phone)
+        self.assertEqual((edited.contact_name, edited.phone), ("Contacto editado", "56922223333"))
+        self.assertTrue(recipient.phone)
+        self.assertEqual(counts(), before)
+
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
                    SEED_DEMO_PASSWORD=PASSWORD)

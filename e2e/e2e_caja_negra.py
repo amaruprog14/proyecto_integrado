@@ -20,7 +20,9 @@ from django.contrib.auth.models import Permission, User
 from django.test import override_settings
 from django.urls import reverse
 from openpyxl import load_workbook
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 
 from accounts.models import Delegation, Official
 from e2e.base import E2ETestCase
@@ -268,3 +270,53 @@ class MantenedoresCajaNegraTests(E2ETestCase):
         values = {cell for row in workbook.active.values for cell in row}
         self.assertIn("Delegación Norte E2E", values)
         self.assertIn("Delegación Sur E2E", values)
+
+
+class AccesibilidadCajaNegraTests(E2ETestCase):
+    """UX-05 (RNF-012) y DEF-19: el foco de teclado debe verse en cada control."""
+
+    def tab_until(self, selector, max_tabs=120):
+        self.browser.execute_script("document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0);")
+        for _ in range(max_tabs):
+            ActionChains(self.browser).send_keys(Keys.TAB).perform()
+            if self.browser.execute_script("return document.activeElement.matches(arguments[0])", selector):
+                return self.browser.switch_to.active_element
+        self.fail(f"Con {max_tabs} pulsaciones de Tab no se llegó a {selector}")
+
+    def outline(self, element):
+        return self.browser.execute_script(
+            "const s = getComputedStyle(arguments[0]); return [s.outlineStyle, parseFloat(s.outlineWidth) || 0];", element,
+        )
+
+    def test_cu_foco_de_teclado_visible_en_exportar_y_paginacion(self):
+        """CU · recorrido con Tab: Exportar a Excel, los números de página y Cancelar muestran un contorno con foco."""
+        User.objects.create_superuser("admin.e2e", "admin.e2e@example.test", PASSWORD)
+        for number in range(20):
+            Delegation.objects.create(delegation_name=f"Delegación teclado {number:02d}", address="Calle 1", commune="La Serena")
+        self.login("admin.e2e", PASSWORD)
+        self.wait_for_path(reverse("home"))
+        self.open(reverse("delegation_list"))
+        self.wait_for_text("Delegación teclado")
+
+        for selector, name in (("a.maintainer-export-button", "exportar"), (".maintainer-pagination a.page-link", "paginacion")):
+            with self.subTest(control=name):
+                element = self.tab_until(selector)
+                style, width = self.outline(element)
+                self.assertNotEqual(style, "none")
+                self.assertGreaterEqual(width, 2)
+                self.browser.execute_script("arguments[0].scrollIntoView({block: 'center'})", element)
+                self.screenshot(f"test_cu_foco_de_teclado_visible_en_exportar_y_paginacion.{name}")
+
+        with self.subTest(control="cancelar del modal"):
+            self.open_create_modal(reverse("delegation_list"))
+            cancel = None
+            for _ in range(15):
+                ActionChains(self.browser).send_keys(Keys.TAB).perform()
+                if self.browser.execute_script("return document.activeElement.matches('.modal.show .attention-entry-cancel')"):
+                    cancel = self.browser.switch_to.active_element
+                    break
+            self.assertIsNotNone(cancel, "Con Tab no se llegó al botón Cancelar del modal")
+            style, width = self.outline(cancel)
+            self.assertNotEqual(style, "none")
+            self.assertGreaterEqual(width, 2)
+            self.screenshot("test_cu_foco_de_teclado_visible_en_exportar_y_paginacion.cancelar")

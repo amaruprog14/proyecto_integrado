@@ -1233,6 +1233,12 @@ h3 {
     color: var(--color-primary-darkest);
 }
 
+/* Foco de teclado visible (DEF-19): el cambio de fondo por sí solo no se distingue. */
+.maintainer-export-button:focus-visible {
+    outline: 3px solid var(--color-primary-dark);
+    outline-offset: 2px;
+}
+
 .maintainer-page-size-label {
     align-self: center;
     margin-left: auto;
@@ -1574,6 +1580,13 @@ h3 {
     box-shadow: none;
 }
 
+.maintainer-pagination .page-link:focus-visible {
+    outline: 3px solid var(--color-primary-dark);
+    outline-offset: 2px;
+    position: relative;
+    z-index: 3;
+}
+
 .maintainer-pagination .active .page-link {
     border-color: var(--color-primary);
     background-color: var(--color-primary);
@@ -1850,6 +1863,11 @@ h3 {
     border-color: var(--color-neutral-20);
     background-color: var(--color-neutral-20);
     color: var(--color-neutral-90);
+}
+
+.attention-entry-cancel:focus-visible {
+    outline: 3px solid var(--color-primary-dark);
+    outline-offset: 2px;
 }
 
 .attention-entry-submit {

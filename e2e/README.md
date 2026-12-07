@@ -42,3 +42,4 @@ Variables opcionales: `E2E_HEADLESS=0` para ver el navegador, `E2E_BROWSER=firef
 | Mantenedores | `vl` nombre de delegación admite hasta 50 caracteres | CAT (longitudes) |
 | Mantenedores | `pe` RUT de funcionario válido e inválido | RC-11 |
 | Mantenedores | `cu` exportar el listado de delegaciones a Excel | Exportación |
+| Accesibilidad | `cu` foco de teclado visible en Exportar, paginación y Cancelar | UX-05, DEF-19 |
