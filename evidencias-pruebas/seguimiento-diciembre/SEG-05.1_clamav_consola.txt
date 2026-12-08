@@ -1,0 +1,32 @@
+SEG-05 · Antivirus con ClamAV real: instalación y prueba por consola
+Fecha: 07-12-2026, 21:40 a 21:42 (Chile) · Ejecutor: Benjamín Ocaranza · Entorno: Mac local (Apple Silicon), main b72d243
+
+Instalación: brew install clamav -> ClamAV 1.5.5. Configuración mínima: freshclam.conf y clamd.conf
+creados desde los .sample (línea Example comentada) y LocalSocket /tmp/clamd.sock.
+
+$ freshclam
+daily.cvd updated (version: 28204, sigs: 355834, f-level: 90, builder: svc.clamav-publisher)
+main.cvd updated (version: 63, sigs: 3287027, f-level: 90, builder: tomjudge)
+bytecode.cvd updated (version: 339, sigs: 80, f-level: 90, builder: nrandolp)
+Cada base: «Database test passed».
+Nota: freshclam mostró «ERROR: NULL X509 store», un aviso conocido en macOS cuando no encuentra
+el almacén de certificados para verificar la firma adicional (.sign). No impidió la descarga
+y las tres bases pasaron su verificación de integridad.
+
+$ /opt/homebrew/opt/clamav/sbin/clamd ; sleep 40
+$ clamdscan --version
+ClamAV 1.5.5/28204/Mon Dec  7 03:25:44 2026
+
+Archivo de prueba EICAR (estándar inofensivo que todos los antivirus detectan), guardado como eicar.jpg:
+$ clamdscan --stream --no-summary - < ~/Desktop/eicar.jpg
+stream: Eicar-Signature FOUND
+Codigo EICAR: 1
+
+Imagen limpia (AWS-02.adminA.1_inicio.png):
+$ clamdscan --stream --no-summary - < evidencias-pruebas/seguimiento-diciembre/AWS-02.adminA.1_inicio.png
+stream: OK
+Codigo imagen limpia: 0
+
+Lectura: es el mismo comando que usa common/antivirus.py (clamdscan --stream --no-summary -, con el
+archivo por la entrada estándar). El código 1 significa detección y la aplicación lo traduce a
+«El antivirus rechazó el archivo.»; el código 0 deja pasar el archivo a la validación de imagen.

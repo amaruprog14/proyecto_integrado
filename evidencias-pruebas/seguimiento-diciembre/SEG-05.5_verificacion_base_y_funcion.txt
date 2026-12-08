@@ -1,0 +1,37 @@
+SEG-05 · Verificación complementaria de los casos A, B y C (ClamAV real)
+Fecha: 07-12-2026 · Ejecutor: Benjamín Ocaranza · Entorno: Mac local, 127.0.0.1:8000, main b72d243,
+CLAMAV_ENABLED=true y CLAMAV_CLIENT=/opt/homebrew/bin/clamdscan en el .env local (servidor reiniciado).
+Actividad de prueba: ACT-1201 «Prueba antivirus» (editorA).
+
+Resultado en la interfaz (capturas SEG-05.2 a .4):
+  22:07:50  Caso A, clamd encendido, eicar.jpg        -> «El antivirus rechazó el archivo.»  (nada guardado)
+  22:08:15  Caso B, clamd encendido, imagen limpia    -> «Evidencia guardada. Quedó pendiente de revisión.»
+  22:08:51  Caso C, clamd apagado, misma imagen limpia -> «No se pudo completar el análisis antivirus.»  (nada guardado)
+
+Estado de clamd antes del caso C:
+$ pgrep -l clamd || echo "clamd apagado"
+clamd apagado
+$ clamdscan --stream --no-summary - < ~/Desktop/eicar.jpg; echo "Codigo: $?"
+ERROR: Could not connect to clamd on LocalSocket /tmp/clamd.sock: No such file or directory
+Codigo: 2
+
+Misma función del formulario, llamada directamente con clamd apagado:
+$ python manage.py shell -c "... scan_upload(imagen limpia) ..."
+RESULTADO: RECHAZADO -> ['No se pudo completar el análisis antivirus.']
+
+Cargas guardadas en la base local después de los tres casos:
+$ python manage.py shell -c "... EvidenceBatch.objects.order_by('-pk')[:5] ..."
+1 | 22:08:13 | Prueba antivirus caso B | 1 imagen(es)
+-> Solo existe la carga del caso B; los casos A y C no dejaron registros.
+
+Observaciones:
+- Activar el antivirus exige reiniciar la aplicación, porque la configuración se lee del .env al iniciar.
+  En AWS el paso equivalente es: instalar clamav y clamd, agregar CLAMAV_ENABLED=true al .env
+  y ejecutar sudo systemctl restart gunicorn. En AWS sigue desactivado (valor por defecto).
+- Un primer intento se hizo por error en la pestaña de AWS, donde el antivirus está desactivado: allí la imagen
+  limpia se aceptó y eicar.jpg fue rechazado solo por la validación de imagen. Se descartó y se repitió en local.
+
+Resultado: Aprobado. Con ClamAV real, el sistema rechaza el archivo malicioso, acepta el limpio y,
+si el antivirus no responde, rechaza el archivo en vez de guardarlo sin análisis.
+OWASP A04 (diseño inseguro: falla segura) y A08 (integridad de los datos). Ley 21.459, art. 8
+(introducción de programas maliciosos), como control preventivo.
