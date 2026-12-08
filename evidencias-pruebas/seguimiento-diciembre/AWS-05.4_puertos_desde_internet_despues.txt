@@ -1,0 +1,14 @@
+AWS-05 · Reverificacion de puertos desde internet tras corregir DEF-20
+Fecha: 07-12-2026 19:50 (America/Santiago) · Destino: 34.201.192.78 · Origen: Mac del equipo (red domestica)
+
+Connection to 34.201.192.78 port 22 [tcp/ssh] succeeded!
+Connection to 34.201.192.78 port 80 [tcp/http] succeeded!
+nc: connectx to 34.201.192.78 port 443 (tcp) failed: Connection refused
+nc: connectx to 34.201.192.78 port 3306 (tcp) failed: Operation timed out
+nc: connectx to 34.201.192.78 port 8000 (tcp) failed: Operation timed out
+nc: connectx to 34.201.192.78 port 8080 (tcp) failed: Operation timed out
+
+curl http://34.201.192.78:8080/phpmyadmin/   -> 000 (sin conexion; antes 401)
+curl http://34.201.192.78/accounts/login/    -> 200 (la aplicacion sigue disponible)
+
+Resultado: AWS-05 aprobado. Expuestos solo 80 (aplicacion) y 22 (EC2 Instance Connect, riesgo aceptado DEF-21).

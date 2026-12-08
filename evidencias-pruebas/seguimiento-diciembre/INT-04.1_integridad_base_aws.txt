@@ -1,0 +1,35 @@
+INT-04 · Verificación integral de integridad de la base desplegada
+Fecha: 07-12-2026, 21:35 (Chile) = 2026-12-08 00:35 UTC · Ejecutor: Benjamín Ocaranza
+Entorno: AWS 34.201.192.78, commit a3fe83f, base MariaDB 10.5 «proyecto_integrado»
+Método: script de solo lectura ejecutado con manage.py shell (se borró al terminar), check de Django
+y mariadb-check. No se modificó ningún dato.
+
+INT-04 solo lectura 2026-12-08 00:35 UTC
+Base: proyecto_integrado mysql
+1) Migraciones pendientes: 0
+2) Tablas de modelos: 60 | faltantes: 0 []
+3) Claves foraneas: 137 | tablas no InnoDB: 0
+4) Relaciones: 121 | huerfanos: 0 []
+5) Campos unicos: 30 | repetidos: 0 []
+6) Evidencias: 15 | sin archivo: 0 []
+7) Actividades: 1214 | fuera de periodo: 0
+$ manage.py check --database default
+System check identified no issues (0 silenced).
+8) mariadb-check: 69 tablas revisadas | con problemas: 0
+
+Qué revisa cada punto:
+1  La estructura de la base coincide con el código (sin migraciones pendientes).
+2  Existen las tablas de los 60 modelos de la aplicación.
+3  MariaDB hace cumplir 137 claves foráneas y todas las tablas usan InnoDB (transaccional, con FK).
+   Son más que las 121 relaciones del punto 4 porque incluyen las tablas intermedias de las
+   relaciones de muchos a muchos.
+4  Ninguna de las 121 relaciones de los modelos apunta a un registro inexistente.
+5  Ninguno de los 30 campos únicos (códigos DEL-, ACT-, nombres de catálogo, etc.) tiene valores repetidos.
+6  Las 15 evidencias cargadas por la interfaz tienen su archivo en EVIDENCE_ROOT
+   (incluye las 3 de AWS-04).
+7  Las 1.214 actividades vigentes tienen fecha dentro de algún período.
+8  El motor revisa las 69 tablas de la base (60 de modelos más las intermedias, de migraciones y de sesiones)
+   y no encuentra ninguna dañada.
+
+Resultado: Aprobado. Integridad referencial, de unicidad, de archivos y de fechas verificada sobre la
+base desplegada. Tríada CID: integridad. Ley 21.459: art. 2 y 4 (protección ante la alteración de datos).

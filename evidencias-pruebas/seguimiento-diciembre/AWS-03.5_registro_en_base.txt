@@ -1,0 +1,18 @@
+AWS-03 · Verificación en la base de datos de la delegación creada antes del reinicio
+Fecha: 07-12-2026 · Ejecutor: Benjamín Ocaranza · Instancia: 34.201.192.78 (commit a3fe83f)
+Carpeta de la aplicación (WorkingDirectory de gunicorn.service): /var/www/proyecto_integrado
+Consulta de solo lectura con manage.py shell.
+
+DEL-0003 | Prueba AWS | INACTIVE | creada: 2026-12-07 23:45:40.596953+00:00 | modificada: 2026-12-07 23:54:36.226943+00:00
+
+Línea de tiempo (UTC; Chile = UTC-3):
+  23:45:40  adminA crea DEL-0003 «Prueba AWS» desde la interfaz (created_at)
+  23:47:49  orden de reinicio: sudo systemctl restart gunicorn (AWS-03.2)
+  23:47:50  el servicio vuelve a quedar activo con el PID 8312
+  ~23:53    DEL-0003 sigue en la lista con el mismo código (AWS-03.3)
+  23:54:36  adminA desactiva DEL-0003 (updated_at; AWS-03.4)
+
+Resultado: el registro creado 2 min 10 s antes del reinicio sigue en la base de datos con el mismo
+código, y se pudo editar después del reinicio. AWS-03 aprobado.
+Nota: el nombre «Prueba AWS-03» fue rechazado por la validación del formulario (solo letras, tildes,
+espacios y guiones), así que se usó «Prueba AWS».
