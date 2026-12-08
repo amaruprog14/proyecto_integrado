@@ -1,0 +1,24 @@
+Reejecución de la suite al cierre de los sprints 1 a 3
+Fecha: 08-12-2026 · Entorno: Linux ARM, Python 3.13, Django 5.2.17, SQLite (configuración temporal de pruebas)
+Motivo: en los sprints 1 a 3 no quedó registro de las corridas. Para el informe por sprint se exportó el
+código de main al cierre de cada sprint (git archive, sin modificar el repositorio) y se ejecutó su suite.
+
+Sprint 1 (23-09 a 07-10) · último commit de main al 07-10: 48a822a (merge del PR #12)
+$ python manage.py test --noinput
+Ran 13 tests in 0.654s
+OK
+
+Sprint 2 (14-10 a 19-10) · último commit de main al 19-10: 343b175 (merge del PR #24)
+$ python manage.py test --noinput
+Ran 360 tests in 38.024s
+OK
+
+Sprint 3 (25-10 a 11-11) · último commit de main al 11-11: 5492866
+$ python manage.py test --noinput
+Ran 551 tests in 60.384s
+OK (skipped=1)
+
+Nota: la omisión del sprint 3 corresponde a una prueba que solo corre en MySQL (concurrencia con
+SELECT FOR UPDATE), que SQLite no soporta.
+Sprints 4 y 5: se usan las corridas registradas en TESTING.md (18-11: 796 OK en MySQL; 23-11: 808 OK;
+24-11: 819 y 827 OK). Sprint 6: corridas del 07-12-2026 (ver la sección 9 del informe).

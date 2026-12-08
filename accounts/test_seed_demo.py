@@ -185,7 +185,7 @@ class SeedDemoTests(TestCase):
             self.assertEqual(self.client.get(reverse("attention_entry")).status_code, 403)
 
     def test_evaluation_accounts_and_additional_global_administrator(self):
-        self.assertSetEqual(set(User.objects.values_list("username", flat=True)), {"adminEvalA", "adminA", "editorA", "readerA", "readerB", "clientA", "clientB"})
+        self.assertSetEqual(set(User.objects.values_list("username", flat=True)), {"adminEvalA", "adminA", "editorA", "readerA", "readerB", "clientA", "clientB", "coordinadorA", "delegadoA", "verificadorA"})
         admin = User.objects.get(username="adminA")
         self.assertFalse(admin.is_superuser)
         self.assertTrue(admin.has_perm("accounts.change_official"))
@@ -469,6 +469,42 @@ class SeedDemoTests(TestCase):
         self.assertEqual((edited.contact_name, edited.phone), ("Contacto editado", "56922223333"))
         self.assertTrue(recipient.phone)
         self.assertEqual(counts(), before)
+
+    def test_seed_creates_one_account_per_demo_role(self):
+        # DEF-13: Coordinador, Delegado y Verificador tienen su cuenta en Las Compañías.
+        for username, role_name in (("coordinadorA", "Coordinador del sistema"), ("delegadoA", "Delegado"),
+                                    ("verificadorA", "Verificador")):
+            user = User.objects.get(username=username)
+            self.assertTrue(user.check_password(PASSWORD), username)
+            self.assertEqual(list(user.official.roles.values_list("role_name", flat=True)), [role_name])
+            self.assertEqual(user.official.delegation.delegation_name, "Las Compañías")
+        verifier = User.objects.get(username="verificadorA")
+        self.assertTrue(verifier.has_perm("activities.add_evidencevalidation"))
+        self.assertFalse(verifier.has_perm("activities.add_activity"))
+        self.assertTrue(User.objects.get(username="delegadoA").has_perm("analytics.view_team_performance"))
+
+    def test_reseed_links_role_accounts_on_bases_seeded_before_def13(self):
+        editor_role = Role.objects.get(role_name="Funcionario")
+        officials = {}
+        for username in ("coordinadorA", "delegadoA", "verificadorA"):
+            user = User.objects.get(username=username)
+            official = user.official
+            official.user = None
+            official.save(update_fields=["user"])
+            official.roles.set([editor_role])
+            user.delete()
+            officials[username] = official.pk
+        before = counts()
+
+        seed()
+
+        for username, official_pk in officials.items():
+            official = Official.objects.get(pk=official_pk)
+            self.assertEqual(official.user.username, username)
+            self.assertNotIn(editor_role, official.roles.all())
+        after = counts()
+        self.assertEqual(after.pop("User"), before.pop("User") + 3)
+        self.assertEqual(after, before)
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
