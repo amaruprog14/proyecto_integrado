@@ -54,6 +54,10 @@ DEMO_ADJUSTED_OFFICIAL_INDEX = 8
 # actividades manuales queda sin contacto para que la demostración muestre también ese caso.
 DEMO_CONTACT_GAP = 10
 
+# DEF-13: una cuenta por cada rol de la demostración, todas en Las Compañías (índices pares).
+# Se evitan el funcionario con ajustes (8) y los Gestores sociales, que reciben las atenciones.
+ROLE_ACCOUNTS = {12: "coordinadorA", 14: "delegadoA", 16: "verificadorA"}
+
 
 def recipient_phone(index):
     return f"569{71000000 + index}"
@@ -178,6 +182,18 @@ class Command(BaseCommand):
             recipient.save(update_fields=["phone"])
 
     @staticmethod
+    def complete_seed_role_account(official, user, role, default_role):
+        # Bases sembradas antes de DEF-13: el funcionario simulado existe sin cuenta y con el rol por
+        # defecto. Solo entonces se le vincula la cuenta y su rol; cualquier otro estado se rechaza después.
+        if (official.user_id is None and official.email.endswith("@sgr.example.invalid")
+                and set(official.roles.values_list("pk", flat=True)) == {default_role.pk}
+                and not official.authorized_delegations.exists()
+                and not Official.objects.filter(user=user).exists()):
+            official.user = user
+            official.save(update_fields=["user"])
+            official.roles.set([role])
+
+    @staticmethod
     def complete_seed_activity_contact(activity, contact):
         # Solo actividades de la semilla sin ningún dato de contacto; las editadas se conservan.
         if (contact and activity.action_description.startswith(MARKER)
@@ -279,9 +295,9 @@ class Command(BaseCommand):
         }
         # Panel de desempeño: funcionarios, lectores y verificadores ven lo suyo; Delegado, Coordinador y
         # Administrador eligen funcionarios dentro de su alcance.
-        self.role("Coordinador del sistema", "ALL", get_permissions(CONSULTA_PERMISSIONS + ["accounts.view_delegation", "configuration.view_period"] + TEAM_PERFORMANCE + MANAGE_AGENDA + MANAGE_SCORE_ADJUSTMENTS + MANAGE_ABSENCES + GIFT_PERMISSIONS))
-        self.role("Delegado", "DELEGATION", get_permissions(CONSULTA_PERMISSIONS + ["accounts.view_delegation", "configuration.view_period"] + TEAM_PERFORMANCE + MANAGE_AGENDA + REGISTER_SCORE_ADJUSTMENTS + MANAGE_ABSENCES + GIFT_PERMISSIONS))
-        self.role("Verificador", "DELEGATION", get_permissions(CONSULTA_PERMISSIONS + ["activities.view_evidence", "activities.view_evidencevalidation", "activities.add_evidencevalidation", "activities.change_evidencevalidation"] + VIEW_PERFORMANCE))
+        roles["coordinadorA"] = self.role("Coordinador del sistema", "ALL", get_permissions(CONSULTA_PERMISSIONS + ["accounts.view_delegation", "configuration.view_period"] + TEAM_PERFORMANCE + MANAGE_AGENDA + MANAGE_SCORE_ADJUSTMENTS + MANAGE_ABSENCES + GIFT_PERMISSIONS))
+        roles["delegadoA"] = self.role("Delegado", "DELEGATION", get_permissions(CONSULTA_PERMISSIONS + ["accounts.view_delegation", "configuration.view_period"] + TEAM_PERFORMANCE + MANAGE_AGENDA + REGISTER_SCORE_ADJUSTMENTS + MANAGE_ABSENCES + GIFT_PERMISSIONS))
+        roles["verificadorA"] = self.role("Verificador", "DELEGATION", get_permissions(CONSULTA_PERMISSIONS + ["activities.view_evidence", "activities.view_evidencevalidation", "activities.add_evidencevalidation", "activities.change_evidencevalidation"] + VIEW_PERFORMANCE))
         # Grupo funcional pequeño: replica la lectura que ya otorga el rol de consulta.
         # El alcance sigue siendo la delegación principal de cada miembro.
         group = self.ensure(Group, name=CONSULTATION_GROUP)
@@ -297,10 +313,10 @@ class Command(BaseCommand):
         if profile.scope != Role.Scope.DELEGATION:
             raise CommandError("El grupo Consulta SGR tiene otro alcance. No se modifica.")
         self.consultation_group = group
-        users = {name: self.user(name, password) for name in ("adminA", "editorA", "readerA", "readerB", "clientA", "clientB")}
+        users = {name: self.user(name, password) for name in ("adminA", "editorA", "readerA", "readerB", "clientA", "clientB", *ROLE_ACCOUNTS.values())}
         # Seis cuentas originales y una adicional de evaluación en el funcionario 006.
         officials = []
-        account_indices = {0: "adminA", 2: "editorA", 4: "readerA", 1: "readerB"}
+        account_indices = {0: "adminA", 2: "editorA", 4: "readerA", 1: "readerB", **ROLE_ACCOUNTS}
         position_names = list(POSITIONS)
         for i in range(100):
             position_name = position_names[i % len(position_names)]
@@ -321,6 +337,8 @@ class Command(BaseCommand):
                 self.created["PasswordsReset"] += int(reset)
                 officials.append(official)
                 continue
+            if i in ROLE_ACCOUNTS:
+                self.complete_seed_role_account(official, user, roles[username], roles["editorA"])
             if official.user_id != (user.pk if user else None) or official.email != f"official{i:03d}@sgr.example.invalid" or official.delegation_id != delegations[i % 2].pk or not official.is_enabled:
                 raise CommandError(f"Colisión o cambio de contexto del funcionario simulado {i}; no se reemplaza.")
             role = roles.get(username, roles["readerA"] if username == "readerB" else roles["editorA"])
@@ -438,4 +456,4 @@ class Command(BaseCommand):
             f"Planes existentes conservados: {self.created['PreservedMeasurementPlan']}."
         )
         self.stdout.write(f"Contraseñas de cuentas de semilla restablecidas: {self.created['PasswordsReset']}.")
-        self.stdout.write("Cuentas: adminEvalA, editorA, readerA, readerB, clientA, clientB; adicional global: adminA.")
+        self.stdout.write("Cuentas: adminEvalA, editorA, readerA, readerB, clientA, clientB, coordinadorA, delegadoA, verificadorA; adicional global: adminA.")

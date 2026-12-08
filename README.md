@@ -288,8 +288,9 @@ DEBUG=False python manage.py runserver --insecure
 ## Cuentas y datos de demostración
 
 La semilla actual crea las seis cuentas de evaluación `adminEvalA`, `editorA`, `readerA`,
-`readerB`, `clientA` y `clientB`, además del administrador global `adminA`.
-Las siete cuentas de esta semilla comparten temporalmente la clave de demostración para las pruebas del equipo.
+`readerB`, `clientA` y `clientB`, el administrador global `adminA` y una cuenta por cada rol de la
+demostración: `coordinadorA`, `delegadoA` y `verificadorA` (DEF-13).
+Las diez cuentas de esta semilla comparten temporalmente la clave de demostración para las pruebas del equipo.
 Al repetir la carga se restablece esa clave solo en ellas; los usuarios ajenos no se modifican.
 `adminA` es administrador del SGR sin ser superusuario; `editorA` puede crear y editar
 Actividades y Funcionarios de Las Compañías; los lectores consultan su propia delegación;
@@ -389,6 +390,9 @@ al archivar, la fila desaparece del lector autorizado y un rollback no envía el
 | `readerB` | Solo lectura de Antena |
 | `clientA` | Portal del cliente; solicitudes propias de Latorre, Las Compañías |
 | `clientB` | Portal del cliente; solicitudes propias de Alfalfares, Antena |
+| `coordinadorA` | Coordinador del sistema; consulta y desempeño de todas las delegaciones |
+| `delegadoA` | Delegado de Las Compañías; desempeño de su equipo, agenda y ausencias |
+| `verificadorA` | Verificador de Las Compañías; aprueba o rechaza evidencias, sin registrar actividades |
 
 La clave se aplica después de ejecutar `python manage.py seed_demo` correctamente. Compártela
 con el docente por privado.
