@@ -1,0 +1,27 @@
+AWS-06 · Actualizacion de la instancia con respaldo previo (EC2 "Servidor Django", 07-12-2026 19:54-19:56, America/Santiago)
+Ejecutor: Benjamin Ocaranza (EC2 Instance Connect) · Desde 054cc87 (PR #61) hasta a3fe83f (PR #65)
+Cambios: DRF 3.16.1 -> 3.18.3, CSS y base.html (DEF-19), seed_demo (DEF-18), pruebas y evidencias. Sin migraciones ni cambios de settings.
+
+1) Respaldo con el servicio detenido
+Base: proyecto_integrado
+~/respaldos/sgr-<fecha UTC>/base.sql.gz  129K   (gzip -t OK; 69 sentencias CREATE TABLE)
+~/respaldos/sgr-<fecha UTC>/commit.txt   054cc87...
+
+2) Actualizacion
+git merge --ff-only origin/main  -> Updating 054cc87..a3fe83f (Fast-forward, 73 archivos)
+pip install -r requirements.txt  -> No broken requirements found.  DRF 3.18.3
+
+3) Verificaciones
+migrate --check                  -> Sin migraciones pendientes
+manage.py check                  -> System check identified no issues (0 silenced).
+collectstatic                    -> 28 static files copied, 161 unmodified
+grep -c focus-visible staticfiles/css/styles.css -> 13
+
+4) Reinicio
+systemctl is-active gunicorn     -> active
+GET http://127.0.0.1/accounts/login/ -> 200, sirve styles.css?v=20261207-foco-visible
+
+Reversion documentada (no ejecutada; no hubo migraciones, basta el codigo anterior):
+sudo systemctl stop gunicorn; git checkout 054cc87; venv/bin/python -m pip install djangorestframework==3.16.1
+venv/bin/python manage.py collectstatic --noinput; sudo systemctl start gunicorn
+La base no se modifico; el respaldo queda en ~/respaldos/.

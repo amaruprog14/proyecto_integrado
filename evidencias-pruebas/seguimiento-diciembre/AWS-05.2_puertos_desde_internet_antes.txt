@@ -1,0 +1,19 @@
+AWS-05 · Prueba de puertos desde internet (Mac del equipo, red domestica)
+Fecha: 07-12-2026 19:26 (America/Santiago) · Destino: 34.201.192.78 (EC2 "Servidor Django", commit desplegado 054cc87)
+Comando: for p in 22 80 443 3306 8000 8080; do nc -vz -G 5 34.201.192.78 $p; done
+
+Connection to 34.201.192.78 port 22 [tcp/ssh] succeeded!
+Connection to 34.201.192.78 port 80 [tcp/http] succeeded!
+nc: connectx to 34.201.192.78 port 443 (tcp) failed: Connection refused
+nc: connectx to 34.201.192.78 port 3306 (tcp) failed: Operation timed out
+nc: connectx to 34.201.192.78 port 8000 (tcp) failed: Operation timed out
+Connection to 34.201.192.78 port 8080 [tcp/http-alt] succeeded!
+
+Puertos en escucha en el servidor (sudo ss -lntp):
+127.0.0.1:3306 mariadbd · 0.0.0.0:80 y [::]:80 nginx · *:8080 httpd
+
+Comprobacion de Apache en 8080 (07-12-2026 19:27, desde el Mac del equipo):
+curl -s -o /dev/null -w "%{http_code}" http://34.201.192.78:8080/            -> 403
+curl -s -o /dev/null -w "%{http_code}" http://34.201.192.78:8080/phpmyadmin/ -> 401
+Interpretacion: phpMyAdmin es alcanzable desde internet; lo protege una autenticacion basica HTTP,
+que viaja sin cifrar porque no hay HTTPS. Registrado como DEF-20.

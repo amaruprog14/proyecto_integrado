@@ -1,0 +1,24 @@
+AWS-05 · Correccion de DEF-20 en el servidor (EC2 "Servidor Django", 07-12-2026 19:47-19:49, America/Santiago)
+Ejecutor: Benjamin Ocaranza (conexion con EC2 Instance Connect)
+
+1) Revision previa de Apache (que no sirviera otra cosa que phpMyAdmin)
+$ ls /etc/httpd/conf.d/
+README  autoindex.conf  php.conf  phpmyadmin.conf  security.conf  servername.conf  userdir.conf  welcome.conf
+$ sudo grep -E "^\s*(Listen|DocumentRoot)" /etc/httpd/conf/httpd.conf
+Listen 8080
+DocumentRoot "/var/www/html"
+$ ls -la /var/www/html
+drwxr-xr-x. 12 root root 16384 Oct 18 19:49 phpmyadmin      (unico contenido)
+
+2) Detencion de Apache (reversible con: sudo systemctl enable --now httpd)
+$ sudo systemctl disable --now httpd
+Removed "/etc/systemd/system/multi-user.target.wants/httpd.service".
+$ sudo systemctl is-active httpd
+inactive
+$ sudo ss -lntp | grep -E ":(80|8080)\b"
+LISTEN 0 511 0.0.0.0:80 0.0.0.0:*  users:(("nginx",...))
+LISTEN 0 511    [::]:80    [::]:*  users:(("nginx",...))
+-> Ningun proceso escucha en 8080.
+
+3) Security Group launch-wizard-3: se elimino la regla sgr-0e89cdd8451ed3bcc (TCP 8080 desde 0.0.0.0/0, "Apache Lamp").
+   Se conservan 80 (aplicacion), 22 (EC2 Instance Connect) y 443 (sin servicio).

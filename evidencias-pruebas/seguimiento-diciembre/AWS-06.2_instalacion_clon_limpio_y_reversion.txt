@@ -1,0 +1,88 @@
+AWS-06 · Instalación desde un clon limpio y prueba de reversión (M-16)
+Fecha: 07-12-2026, 21:23 a 21:29 (Chile) · Ejecutor: Benjamín Ocaranza · Instancia: 34.201.192.78
+Método: instalación completa en ~/aws06, con su propio entorno virtual y una base MariaDB vacía (sgr_aws06),
+sin tocar /var/www/proyecto_integrado, la base del equipo ni el servicio. Al final se borró todo.
+Complementa AWS-06.1 (actualización in situ de 054cc87 a a3fe83f con respaldo).
+
+== Etapa 1: espacio en disco y clon limpio desde GitHub ==
+$ df -h / | tail -1
+/dev/nvme0n1p1  8.0G  2.8G  5.2G  35% /
+Origen: https://github.com/amaruprog14/proyecto_integrado.git
+Cloning into 'clon'...
+Receiving objects: 100% (2504/2504), 9.21 MiB | 44.93 MiB/s, done.
+Resolving deltas: 100% (1555/1555), done.
+a3fe83f (HEAD -> main, origin/main, origin/HEAD) Merge pull request #65 from amaruprog14/docs/evidencias-e2e-foco-visible
+Archivos modificados: 0
+
+== Etapa 2: entorno virtual nuevo e instalación de dependencias ==
+Python 3.13.15  (el mismo intérprete que usa producción)
+$ time venv/bin/pip install -q -r requirements.txt
+real    0m15.666s
+user    0m11.091s
+sys     0m0.864s
+$ venv/bin/pip check
+No broken requirements found.
+(Aviso de pip 24.2 -> 26.3 disponible: informativo, no afecta.)
+
+== Etapa 3: base de datos vacía y .env propio del clon ==
+Base sgr_aws06 (utf8mb4) y usuario sgr_aws06@localhost creados con sudo mariadb; clave aleatoria
+de 32 caracteres generada con openssl, nunca mostrada en pantalla. .env con SECRET_KEY aleatoria,
+DEBUG=False y permisos 600. La base del equipo (proyecto_integrado) no se tocó.
+Base y .env de prueba creados
+
+== Etapa 4: migrar la base vacía, revisar y levantar la aplicación de prueba ==
+$ venv/bin/python manage.py migrate --noinput | tail -3
+  Applying configuration.0008_audit_actor... OK
+  Applying configuration.0009_registrationweek... OK
+  Applying sessions.0001_initial... OK
+Migraciones pendientes: 0
+$ venv/bin/python manage.py check
+System check identified no issues (0 silenced).
+$ venv/bin/python manage.py check --deploy 2>&1 | tail -6
+?: (security.W004) You have not set a value for the SECURE_HSTS_SECONDS setting. [...]
+?: (security.W008) Your SECURE_SSL_REDIRECT setting is not set to True. [...]
+?: (security.W012) SESSION_COOKIE_SECURE is not set to True. [...]
+?: (security.W016) [...] you have not set CSRF_COOKIE_SECURE to True. [...]
+System check identified 4 issues (0 silenced).
+  -> Las 4 advertencias son todas de HTTPS y corresponden a DEF-15 (sin certificado; aceptado).
+     No aparecen advertencias de SECRET_KEY ni de DEBUG: la configuración base es segura.
+$ venv/bin/python manage.py collectstatic --noinput | tail -1
+189 static files copied to '/home/ec2-user/aws06/clon/staticfiles'.
+Daphne de prueba en 127.0.0.1:8001 (solo dentro del servidor; puerto cerrado en el Security Group)
+Login en el clon (puerto 8001): 200
+Produccion sigue respondiendo: 200
+Servidor de prueba detenido
+
+== Etapa 5: reversión a la versión anterior y vuelta ==
+$ git checkout -q 054cc87
+Revertido a: 054cc87 Merge pull request #61 from amaruprog14/feature/api-autenticacion-por-entorno
+$ venv/bin/pip install -q -r requirements.txt && venv/bin/pip show djangorestframework | grep Version
+Version: 3.16.1
+$ venv/bin/python manage.py check
+System check identified no issues (0 silenced).
+$ venv/bin/python manage.py migrate --plan | tail -2
+Planned operations:
+  No planned migration operations.
+$ git checkout -q main && venv/bin/pip install -q -r requirements.txt
+De vuelta en: a3fe83f Merge pull request #65 from amaruprog14/docs/evidencias-e2e-foco-visible
+Version: 3.18.3
+  -> Volver a la versión anterior solo requiere cambiar el código y reinstalar dependencias:
+     la base no necesita migraciones en ninguna dirección entre 054cc87 y a3fe83f.
+
+== Etapa 6: limpieza ==
+$ sudo mariadb -e "DROP DATABASE sgr_aws06; DROP USER 'sgr_aws06'@'localhost';"
+$ rm -rf ~/aws06
+$ sudo mariadb -e "SHOW DATABASES;" | grep -E "sgr_aws06|proyecto_integrado"
+proyecto_integrado
+$ systemctl is-active gunicorn
+active
+
+== Resultado ==
+- Desde un clon de GitHub en a3fe83f, la instalación completa (dependencias en 16 s, 0 conflictos,
+  todas las migraciones en una base vacía, check sin problemas, 189 estáticos) deja la aplicación
+  respondiendo 200.
+- check --deploy solo advierte sobre HTTPS (DEF-15, aceptado).
+- La reversión a 054cc87 funciona sin migraciones ni cambios en la base (DRF 3.16.1, check sin problemas),
+  y la vuelta a a3fe83f también (DRF 3.18.3).
+- Producción respondió 200 durante toda la prueba y la limpieza no dejó restos.
+AWS-06: Aprobado.

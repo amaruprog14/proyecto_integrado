@@ -1,0 +1,17 @@
+AWS-03 · Reinicio del servicio de la aplicación (persistencia, M-13)
+Fecha: 07-12-2026 · Ejecutor: Benjamín Ocaranza · Instancia: 34.201.192.78 (commit a3fe83f)
+Contexto: la delegación «Prueba AWS» se creó con adminA antes de este reinicio (captura AWS-03.1).
+
+[ec2-user@ip-172-31-29-108 ~]$ date
+sudo systemctl restart gunicorn
+sleep 3
+systemctl status gunicorn --no-pager | head -5
+Mon Dec  7 23:47:49 UTC 2026
+● gunicorn.service - Gunicorn daemon para Django
+     Loaded: loaded (/etc/systemd/system/gunicorn.service; enabled; preset: disabled)
+     Active: active (running) since Mon 2026-12-07 23:47:50 UTC; 3s ago
+   Main PID: 8312 (daphne)
+      Tasks: 2 (limit: 1059)
+
+Lectura: el servicio (Daphne bajo la unidad gunicorn.service) se detuvo y volvió a iniciar
+a las 23:47:50 UTC (20:47:50 en Chile), 1 s después de la orden. Queda activo con un proceso nuevo (PID 8312).

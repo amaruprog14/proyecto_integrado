@@ -1,0 +1,14 @@
+AWS-04 · Revisión previa del flujo actividad -> evidencia -> aprobación -> tablero -> Excel (M-14)
+Fecha: 07-12-2026 · Ejecutor: Benjamín Ocaranza · Instancia: 34.201.192.78 (commit a3fe83f)
+Consulta de solo lectura con manage.py shell en /var/www/proyecto_integrado.
+
+Periodo abierto hoy: [(2, datetime.date(2026, 10, 1), datetime.date(2026, 12, 31))]
+editorA | funcionario: Valentina Rojas Simulado A | crear actividad: True | cargar evidencia: True | revisar evidencia: False
+verificadorA | funcionario: Joaquín Verificador Demo | crear actividad: False | cargar evidencia: False | revisar evidencia: True
+Items elegibles para editorA hoy: ['Atención de usuario teléfono y presencial', 'Emergencia', 'Informe a comunicaciones', 'Informe de inventarios', 'Llamadas preventivas a usuarios']
+
+Lectura:
+- Hay un período abierto (01-10-2026 a 31-12-2026) que incluye la fecha de la prueba, así que se pueden cargar evidencias.
+- Los permisos están separados: editorA registra y carga evidencias pero no puede aprobarlas, y verificadorA
+  aprueba pero no puede registrar ni cargar. Es el control de separación de funciones que exige el flujo (OWASP A01).
+- editorA tiene ítems elegibles para la fecha.
